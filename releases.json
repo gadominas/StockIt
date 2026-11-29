@@ -4,6 +4,28 @@
   "script": "Stockit.js",
   "releases": [
     {
+      "version": "1.29.0",
+      "date": "2026-11-29",
+      "title": "Pull to refresh",
+      "highlights": [
+        {
+          "icon": "⬇️",
+          "title": "Pull down to refresh",
+          "text": "Pull the list down from the top to fetch the latest prices and news."
+        },
+        {
+          "icon": "🔄",
+          "title": "It tells you when to let go",
+          "text": "Release to refresh appears once you've pulled far enough; let go sooner and nothing happens."
+        },
+        {
+          "icon": "🧘",
+          "title": "Never in the way",
+          "text": "It doesn't start over a sheet, during a refresh, or when you swipe sideways."
+        }
+      ]
+    },
+    {
       "version": "1.28.0",
       "date": "2026-11-07",
       "title": "Built with, explained",

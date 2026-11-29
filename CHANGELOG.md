@@ -2,6 +2,12 @@
 
 All notable changes to Stockit. Generated from `releases.json`; edit that file, not this one.
 
+## 1.29.0 (2026-11-29): Pull to refresh
+
+- ⬇️ **Pull down to refresh**: Pull the list down from the top to fetch the latest prices and news.
+- 🔄 **It tells you when to let go**: Release to refresh appears once you've pulled far enough; let go sooner and nothing happens.
+- 🧘 **Never in the way**: It doesn't start over a sheet, during a refresh, or when you swipe sideways.
+
 ## 1.28.0 (2026-11-07): Built with, explained
 
 - 🧩 **Know what's inside**: Tap any blueprint in Settings › Built with to see what it is, what it does, what it drives and why it matters.
