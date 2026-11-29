@@ -23,5 +23,6 @@ Coding rules every app follows (https://github.com/gadominas/app-blueprints/tree
 | Recipe | Version | Since app version | Deviations |
 | --- | --- | --- | --- |
 | [safe-startup](https://github.com/gadominas/app-blueprints/blob/safe-startup-v1.1.0/recipes/safe-startup.md) | 1.1.0 | 1.13.3 | none (reference implementation) |
+| [pull-to-refresh](https://github.com/gadominas/app-blueprints/blob/pull-to-refresh-v1.1.0/blueprints/pull-to-refresh.md) | 1.1.0 | 1.29.0 | Starts on the same screens as Refresh, never while a refresh runs (`progress`) or over the launch screen, the update offer, the AI invitation or a sheet; sends `refresh` with `force`, as the Refresh button does; the Scriptable side's `refresh` answers once prices and news are in |
 | [portable-bridge](https://github.com/gadominas/app-blueprints/blob/portable-bridge-v1.0.0/recipes/portable-bridge.md) | 1.0.0 | 1.27.2 | none: the page's `flush()` hands bridge URLs to `window.__hostBridge` when it exists |
 | [testing](https://github.com/gadominas/app-blueprints/blob/testing-v1.0.0/recipes/testing.md) | 1.0.0 | 1.27.2 | All five packs run; the 28 cases run on `tests/harness.js` in `legacyCases` mode until they are moved; Stockit's own services (Yahoo Finance, news, AI) aren't faked in `tests/app.config.js` yet, so in the packs they fail like a phone without a connection (`offline`) |

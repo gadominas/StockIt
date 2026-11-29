@@ -32,7 +32,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.28.0';
+const VERSION = '1.29.0';
 const APP_ID = 'stockit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/StockIt/main/';
 const SCRIPT_FILE = 'Stockit.js';   // the script's file name in the repository
@@ -64,6 +64,7 @@ const BLUEPRINTS = [
   { id: 'usage-analytics', name: 'Anonymous usage analytics', version: '1.1.1', since: '1.28.0' },
   { id: 'audio-playback', name: 'Sound in silent mode', version: '1.0.2', since: '1.28.0' },
   { id: 'read-aloud', name: 'Read aloud', version: '1.2.4', since: '1.28.0' },
+  { id: 'pull-to-refresh', name: 'Pull to refresh', version: '1.1.0', since: '1.29.0' },
 ];
 // What each blueprint is, shown when a Built with row is tapped (settings blueprint, Step 9).
 // Written by `node tools/about.js` in app-blueprints from the versions in BLUEPRINTS; never edit by hand.
@@ -78,6 +79,7 @@ const BLUEPRINT_ABOUT = {
   'usage-analytics': { what: "Optional, anonymous counts of which features get used.", does: "Only after you say yes, it sends counts and fixed choices, never names, text, links or keys; turning it off stops sending and forgets the install ID.", drives: "The one-time question on the main page and Settings › Privacy.", why: "It shows what to improve next without collecting anything personal." },
   'audio-playback': { what: "The rule that lets sound you asked for play with the Ring/Silent switch on.", does: "While the app reads, speaks or plays a sound you started, it tells iOS it is a media player, and gives sound back to other apps when it stops.", drives: "Reading aloud, spoken words, timer beeps and any other sound the app makes.", why: "Without it, iOS silently mutes the app while it looks as if it is playing." },
   'read-aloud': { what: "The shared way the app reads text aloud, with an optional reader for articles.", does: "Reads posts, summaries or stories with an iPhone or AI voice, highlights the sentence being read, and shows how much is left.", drives: "The Listen buttons, the player at the bottom, the text view, the reader and Settings › Listening.", why: "You can listen hands-free and always know what is being read, from where, and for how long." },
+  'pull-to-refresh': { what: "Pull the screen down from the top to load the latest data, as in any iPhone app.", does: "A small pill follows your finger, says when to let go, spins while the app fetches, and goes away once the new data is on screen.", drives: "The app's main screens; never a sheet, the launch screen, or a task that mustn't be interrupted.", why: "Without it you'd have to find a refresh button every time you want to check for something new." },
 };
 
 // ---------- config ----------
@@ -2243,7 +2245,7 @@ async function handle(m) {
       if (m.k === "*" || m.k === "newsPerStock") for (const k of Object.keys(market)) if (market[k].news) market[k].news = market[k].news.slice(0, cfg("newsPerStock"));
       saveAll(); return push();
     }
-    case "refresh": return runRefresh(!!m.force);
+    case "refresh": await runRefresh(!!m.force); return m.req ? call("__done", m.req, true, "") : undefined;   // pull to refresh: the pill goes when prices and news are in
     case "search": {
       let res = [];
       try { res = await searchSymbols(String(m.q || "").slice(0, 80)); } catch (e) { toast("Search failed: " + String(e.message || e).slice(0, 60)); }
@@ -2537,6 +2539,59 @@ function clientApp() {
     q.push(m); if (!flushing) flush();
   }
   window.__done = (req, ok, msg) => { const cb = pending[req]; delete pending[req]; if (cb) cb(ok, msg); };
+
+  // ── pull down at the top to refresh (app-blueprints · pull-to-refresh 1.1.0) ── ES5, no backticks
+  // o.canStart(): may a pull start now (no sheet, launch screen or task in progress)? o.refresh(done): start refreshing and
+  // call done() once the new data is on screen. o.skip: where a pull never starts (default: form fields). o.text: the three
+  // labels in the app's language, { pull, release, refreshing } (default: English). Returns { done }.
+  function pullToRefresh(o) {
+    var TH = o.threshold || 75, MAX = 150, SAFETY = 20000;
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var X = o.text || {}, PULL = X.pull || 'Pull to refresh', RELEASE = X.release || 'Release to refresh', BUSY = X.refreshing || 'Refreshing…';
+    var ptr = document.createElement('div'); ptr.id = 'ptr'; ptr.setAttribute('aria-hidden', 'true');
+    ptr.innerHTML = '<span class="ptri">↓</span><span class="ptrt"></span>';
+    document.body.appendChild(ptr);
+    var icon = ptr.querySelector('.ptri'), label = ptr.querySelector('.ptrt'); label.textContent = PULL;
+    var y0 = null, x0 = 0, dist = 0, armed = false, busy = false, timer = null;
+    function atTop() { return (window.scrollY || document.documentElement.scrollTop || 0) <= 0; }
+    function reset() {
+      y0 = null; dist = 0; armed = false; busy = false; clearTimeout(timer);
+      ptr.className = ''; ptr.style.transform = ''; ptr.style.opacity = 0; icon.style.transform = ''; icon.textContent = '↓'; label.textContent = PULL;
+    }
+    function done() { if (busy) reset(); }
+    document.addEventListener('touchstart', function (e) {
+      if (busy || !atTop() || !o.canStart() || (e.target.closest && e.target.closest(o.skip || 'input,textarea,select,[contenteditable]'))) { y0 = null; return; }
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dist = 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (y0 == null) return;
+      var dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
+      if (!atTop() || dy <= 0 || dx > dy) { reset(); return; }   // scrolled, pushed back up, or a sideways swipe
+      dist = Math.min(MAX, dy * 0.6);
+      var p = Math.min(1, dist / TH);
+      ptr.style.transform = 'translate(-50%,' + Math.round(dist - 50) + 'px)'; ptr.style.opacity = Math.min(1, p * 1.3);
+      if (!reduce) icon.style.transform = 'rotate(' + Math.round(p * 180) + 'deg)';
+      var ready = dist >= TH;
+      if (ready !== armed) { armed = ready; ptr.classList.toggle('ready', armed); label.textContent = armed ? RELEASE : PULL; }
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+      if (y0 == null) return;
+      y0 = null;
+      if (!armed) { reset(); return; }
+      armed = false; busy = true; ptr.classList.remove('ready'); ptr.classList.add('busy');
+      icon.style.transform = ''; icon.textContent = '↻'; label.textContent = BUSY;
+      ptr.style.transform = 'translate(-50%,18px)'; ptr.style.opacity = 1;
+      timer = setTimeout(reset, SAFETY);   // never left spinning, whatever happens on the other side
+      o.refresh(done);
+    }, { passive: true });
+    document.addEventListener('touchcancel', function () { if (!busy) reset(); }, { passive: true });
+    return { done: done };
+  }
+  // This app's rules (pull-to-refresh, Step 3): the screens its Refresh button serves, never over anything, one refresh at a time
+  pullToRefresh({
+    canStart: function () { return !progress && !document.body.classList.contains("locked") && !(document.querySelector("#splash:not(.gone), .sheet.open, #cfgsheet.open, #aisheet.open") || document.getElementById("upd") || document.getElementById("aiinv")); },
+    refresh: function (done) { send("refresh", { force: true }, function () { done(); }); }
+  });
 
   // ── AI invitation (app-blueprints · ai-invitation) ── ES5, no backticks: this sits inside the page's template string.
   window.__aiInvite = function (c) {
@@ -5155,6 +5210,15 @@ html[data-font=serif] .rd-p,html[data-font=serif] .rd-ul li,html[data-font=serif
 .uabtns button{flex:1;padding:10px}
 #upd{position:fixed;inset:0;z-index:48;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
 /* AI invitation (app-blueprints · ai-invitation): above Settings and the AI sheet, below the update sheet and the launch screen */
+/* Pull to refresh (app-blueprints · pull-to-refresh 1.1.0), in the app's palette */
+:root{--ptr-bg:var(--sheet);--ptr-fg:var(--ink);--ptr-accent:var(--signal)}
+#ptr{position:fixed;left:50%;top:env(safe-area-inset-top,0px);transform:translate(-50%,-60px);opacity:0;z-index:30;display:flex;align-items:center;gap:8px;background:var(--ptr-bg);color:var(--ptr-fg);padding:9px 15px;border-radius:999px;font-size:calc(13px * var(--ts,1));font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;transition:opacity .15s}
+#ptr .ptri{display:inline-block;font-size:calc(16px * var(--ts,1));line-height:1}
+#ptr.ready{color:var(--ptr-accent)}
+#ptr.busy{transition:transform .2s,opacity .15s}
+#ptr.busy .ptri{animation:ptr-spin .8s linear infinite}
+@keyframes ptr-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#ptr,#ptr.busy{transition:none}#ptr.busy .ptri{animation:none}}
 #aiinv{position:fixed;inset:0;z-index:47;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45);animation:aiinvFade .25s ease both}
 #aiinv.out{animation:aiinvFadeOut .24s ease both}
 .aiinv-card{position:relative;width:100%;max-width:380px;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:24px;padding:26px 22px 16px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:aiinvUp .5s cubic-bezier(.2,.9,.3,1.2) both}
