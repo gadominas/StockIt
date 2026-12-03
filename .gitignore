@@ -1,0 +1,6 @@
+docs/site/raw/
+node_modules/
+.DS_Store
+site/assets/media/intro.mp4
+site/assets/icon-1024.png
+site/assets/og.png

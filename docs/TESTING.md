@@ -1,6 +1,6 @@
 # Testing Stockit
 
-Stockit is one Scriptable script, so it can't run in a normal test runner. The `tests/` folder runs the **real `Stockit.js`** in Node instead, with Scriptable's APIs replaced by stand-ins, and taps through the app the way a person would. The same setup takes the README's screenshots.
+Stockit is one Scriptable script, so it can't run in a normal test runner. The `tests/` folder runs the **real `Stockit.js`** in Node instead, with Scriptable's APIs replaced by stand-ins, and taps through the app the way a person would. The same harness answers every request when the README's screenshots and video are made (see Screenshots below).
 
 ## Run the tests
 
@@ -82,13 +82,17 @@ Copy the closest scenario in `tests/cases/` to `NN-what-it-covers.test.js` and k
 
 ## Screenshots
 
+The README's cards, the intro video and the product site's images are made with app-blueprints' [repo-site tools](https://github.com/gadominas/app-blueprints/tree/main/repo-site), which run the real `Stockit.js` in a Scriptable emulator. With app-blueprints cloned next to this repository and `(cd tests && npm install)` done:
+
 ```sh
-cd tests
-npm install playwright && npx playwright install chromium   # once
-node screens/run.js       # PNGs in <tmp>/stockit-screens/shots, or $STOCKIT_SHOTS
+node docs/site/make-state.js                                      # the sample portfolio: docs/site/fixtures/state.json
+node ../app-blueprints/repo-site/tools/capture.js .              # every card in docs/screenshots (docs/site/scenario.js)
+node ../app-blueprints/repo-site/tools/record-video.js .         # docs/media/intro.mp4 (docs/site/video.js)
+node ../app-blueprints/repo-site/tools/video-card.js .           # docs/media/intro-card.webp
+node ../app-blueprints/repo-site/tools/site-assets.js .          # the product site's images (docs/site/site.json)
 ```
 
-`screens/snapshot.js` builds the sample portfolio with the harness (stocks, a briefing, ideas, strategies, insider trades, an assessment…) and saves the page; `render-widgets.js` draws the three widgets; `shots.js` and `more-shots.js` open the saved page in Chromium with Playwright, tap through and take the README's screenshots. Copy the ones that changed into `docs/screenshots/`.
+`make-state.js` runs the script in this harness with the clock stopped at the scenario's date (`docs/site/now.js`), adds the invented stocks and asks the harness's fixed AI for a briefing, a story and ideas, then puts in the sample text the screens show. `scenario.js` seeds that state and sends every request the app makes to the harness's own fixtures, so the screens show what the real script does with them. The older `tests/screens/` scripts still take shots of a saved page for a quick look.
 
 ## What it doesn't cover
 

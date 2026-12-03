@@ -20,6 +20,8 @@
     "yahoo-finance"
   ],
   "install": {
+    "repo": "gadominas/StockIt",
+    "branch": "main",
     "kept": "Your stocks, strategies and settings are kept.",
     "firstRun": "Open it and add your first stocks."
   }
